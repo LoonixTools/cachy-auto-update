@@ -1,6 +1,6 @@
 //! The panes of settings. Every change is written at once.
 
-use crate::controls::{Paint, page, section, select_row, setting_row, toggle_row};
+use crate::controls::{Paint, page, section, select_row, setting_row, toggle_row, toggle_row_if};
 use crate::ui::Ui;
 use cachy_auto_update::config::{Kind, Reboot, setting};
 use cachy_auto_update::i18n::{tr, trf, ui_locale};
@@ -177,6 +177,7 @@ pub fn updates(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
 }
 
 pub fn notifications(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
+    let any = ui.on("Notifications");
     page("notifications")
         .child(section(
             p,
@@ -184,22 +185,24 @@ pub fn notifications(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
             tr("Messages"),
             vec![
                 toggle_row(ui, p, "Notifications", tr("Show notifications"), Some(tr("Turns off every message below."))),
-                toggle_row(
+                toggle_row_if(
                     ui,
                     p,
                     "NotifyOnStart",
                     tr("Notify when an update starts"),
                     Some(tr("With a progress bar that has Pause and Cancel.")),
+                    any,
                 ),
-                toggle_row(
+                toggle_row_if(
                     ui,
                     p,
                     "MinimizeProgress",
                     tr("Start the progress bar minimized"),
                     Some(tr("It waits in the notification area instead of popping up.")),
+                    any && ui.on("NotifyOnStart"),
                 ),
-                toggle_row(ui, p, "NotifyOnSuccess", tr("Notify after a successful update"), None),
-                toggle_row(ui, p, "NotifyOnError", tr("Notify when something goes wrong"), None),
+                toggle_row_if(ui, p, "NotifyOnSuccess", tr("Notify after a successful update"), None, any),
+                toggle_row_if(ui, p, "NotifyOnError", tr("Notify when something goes wrong"), None, any),
             ],
         ))
         .child(section(

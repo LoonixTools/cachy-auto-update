@@ -123,12 +123,19 @@ pub fn icon_row(p: Paint, key: &str, glyph: &'static rune::Icon, title: &str, de
 /// A switch row: the whole row toggles, the switch shows the state. A value
 /// on its way to the file is shown at once.
 pub fn toggle_row(ui: &Ui, p: Paint, key: &'static str, title: &str, description: Option<&str>) -> El {
+    toggle_row_if(ui, p, key, title, description, true)
+}
+
+/// A switch row for a setting that only counts while another one is on.
+/// Until then it is greyed out and does nothing.
+pub fn toggle_row_if(ui: &Ui, p: Paint, key: &'static str, title: &str, description: Option<&str>, enabled: bool) -> El {
     let on = ui.on(key);
     let switch = Switch::new(on).build(p.k).key("switch").focusable(false).a11y_hidden();
-    setting_row(p, key, title, description, switch)
-        .role("switch")
-        .checked(on)
-        .focusable(true)
+    let r = setting_row(p, key, title, description, switch).role("switch").checked(on);
+    if !enabled {
+        return r.disabled(true).layer_opacity(0.5);
+    }
+    r.focusable(true)
         .focus_ring(2.0, -2.0, p.k.c.border_focus)
         .on_press(move |s: &mut Ui| s.toggle(key))
 }

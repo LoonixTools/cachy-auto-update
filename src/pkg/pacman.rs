@@ -498,6 +498,11 @@ pub fn update(cfg: &Config, progress: &Progress, control: &Control) -> Outcome {
                 log::info(format!("  {line}"));
             }
             let _ = std::fs::remove_file(&logfile);
+            // What was held back did not update.
+            let count = pending
+                .iter()
+                .filter(|l| !held.iter().any(|h| l.split_whitespace().next() == Some(h.as_str())))
+                .count() as u64;
             return Outcome { ok: true, count, held };
         }
 

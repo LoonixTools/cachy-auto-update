@@ -9,6 +9,7 @@
 use crate::config::Config;
 use crate::control::{Control, Kind};
 use crate::paths::{BUILD_USER, paths};
+use crate::pkg::pacman::{self, Tie};
 use crate::progress::Progress;
 use crate::{log, proc, state, users};
 use std::collections::{BTreeMap, HashMap};
@@ -330,6 +331,83 @@ fn build(helper: &str, args: &[String], progress: &Progress, control: &Control) 
         }
         return false;
     }
+}
+
+/// What pacman should take as still installed while `t.pkg` is updated
+/// ahead of `t.by`: the version `t.by` pins.
+fn assumed(t: &Tie) -> Option<String> {
+    let name = t.dep.split(['<', '>', '=']).next()?;
+    if name == t.pkg {
+        // The installed version: `t.by` was fine with it.
+        Some(format!("{}={}", t.pkg, pacman::version(&t.pkg)?))
+    } else {
+        // Something the package provides. Only an exact version can stand in.
+        let (_, v) = t.dep.split_once('=')?;
+        (!t.dep.contains(['<', '>']) && !v.is_empty()).then(|| t.dep.clone())
+    }
+}
+
+/// Packages the repository step held back because an AUR package pins the
+/// old version, while the AUR already has a new version of it. Neither step
+/// can do this alone: the repository step would break the AUR package, and
+/// the AUR step cannot install the new version it needs. So the two go
+/// together. The repository package is updated first, with pacman told the
+/// pinned version is still there. Then the AUR package is built. If that
+/// fails, the repository package goes back to the version in the cache, so
+/// nothing is left broken. Returns the repository packages updated, and how
+/// many AUR packages were.
+pub fn untie(cfg: &Config, progress: &Progress, control: &Control, ties: &[Tie]) -> (Vec<String>, u64) {
+    let mut out = (Vec::new(), 0);
+    if ties.is_empty() {
+        return out;
+    }
+    let Some(helper) = ready(cfg, true) else { return out };
+    let pending: BTreeMap<String, String> = list(helper).into_iter().collect();
+    let mut groups: BTreeMap<&str, Vec<&Tie>> = BTreeMap::new();
+    for t in ties {
+        groups.entry(t.pkg.as_str()).or_default().push(t);
+    }
+    for (pkg, ts) in groups {
+        if control.cancelled() {
+            break;
+        }
+        let mut names: Vec<&str> = ts.iter().map(|t| t.by.as_str()).collect();
+        names.sort();
+        names.dedup();
+        // No new version in the AUR yet: it stays held until there is one.
+        if !names.iter().all(|n| pending.contains_key(*n)) {
+            continue;
+        }
+        let Some(old) = pacman::cached(pkg) else {
+            log::info(format!("{pkg} is not in the package cache, so it could not go back; leaving it held"));
+            continue;
+        };
+        let Some(assume) = ts.iter().map(|t| assumed(t)).collect::<Option<Vec<String>>>() else { continue };
+        log::info(format!("Updating {pkg} together with {}", names.join(" ")));
+        let mut c = Command::new("pacman");
+        c.args(["-S", "--noconfirm", "--color", "never", pkg]);
+        for a in &assume {
+            c.args(["--assume-installed", a]);
+        }
+        if !control.run(progress, Kind::Pacman, None, &mut c, None).is_some_and(|s| s.success()) {
+            continue;
+        }
+        progress.step("aur", "Updating AUR packages", names.len() as u64);
+        let mut args: Vec<String> = helper_args(helper, cfg).into_iter().map(String::from).collect();
+        args[0] = "-Sa".into();
+        args.extend(names.iter().map(|n| n.to_string()));
+        if build(helper, &args, progress, control) {
+            out.0.push(pkg.to_string());
+            out.1 += names.len() as u64;
+            continue;
+        }
+        // Also after Cancel: this must not stay half done.
+        log::warn(format!("Could not build {}; putting {pkg} back", names.join(" ")));
+        if !log::run_logged(Command::new("pacman").args(["-U", "--noconfirm", "--color", "never"]).arg(&old)) {
+            log::warn(format!("Could not put {pkg} back"));
+        }
+    }
+    out
 }
 
 pub fn update(cfg: &Config, progress: &Progress, control: &Control) -> Outcome {

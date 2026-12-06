@@ -172,6 +172,7 @@ cachy-auto-update config list  # every setting
 - A signature error refreshes the keyring once and tries again.
 - An AUR package that does not build is held back. Everything else still updates.
 - The same goes for a package whose update would break another one, and for a Flatpak that does not update.
+- Once the AUR has caught up with such a package, both are updated together. You never have to step in.
 - Old package versions and AUR build leftovers are cleaned up, so the caches do not fill the disk.
 
 </details>

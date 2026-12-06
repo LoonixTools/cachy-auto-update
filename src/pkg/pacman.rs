@@ -24,6 +24,54 @@ pub struct Outcome {
     pub count: u64,
     /// Packages skipped so the rest of the upgrade could go through.
     pub held: Vec<String>,
+    /// Why some of them were: an installed package pins the old version.
+    pub ties: Vec<Tie>,
+}
+
+/// A package held back because its upgrade breaks an installed package that
+/// pins the old version, mostly an AUR one:
+///
+///   :: installing audit (4.2.2-1) breaks dependency 'audit=4.2.1' required by lib32-audit
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tie {
+    /// audit
+    pub pkg: String,
+    /// audit=4.2.1
+    pub dep: String,
+    /// lib32-audit
+    pub by: String,
+}
+
+fn ties(log: &str) -> Vec<Tie> {
+    log.lines()
+        .filter_map(|line| {
+            let rest = &line[line.find("installing ")? + 11..];
+            let pkg = rest.split_whitespace().next()?;
+            let (dep, by) = rest.split_once(" breaks dependency '")?.1.split_once("' required by ")?;
+            let by = by.split_whitespace().next()?;
+            Some(Tie { pkg: pkg.into(), dep: dep.into(), by: by.into() })
+        })
+        .filter(|t| crate::config::is_package_name(&t.pkg) && crate::config::is_package_name(&t.by))
+        .collect()
+}
+
+/// The installed version of a package.
+pub fn version(pkg: &str) -> Option<String> {
+    let out = proc::output(Command::new("pacman").args(["-Q", pkg]), Duration::from_secs(30)).filter(|o| o.ok())?;
+    out.stdout.split_whitespace().nth(1).map(String::from)
+}
+
+/// The installed version of a package as a file in pacman's cache, to go
+/// back to.
+pub fn cached(pkg: &str) -> Option<std::path::PathBuf> {
+    let prefix = format!("{pkg}-{}-", version(pkg)?);
+    let dirs = proc::run("pacman-conf", &["CacheDir"], Duration::from_secs(10)).filter(|o| o.ok())?;
+    dirs.stdout.lines().map(str::trim).filter(|d| !d.is_empty()).find_map(|d| {
+        std::fs::read_dir(d).ok()?.flatten().map(|e| e.path()).find(|f| {
+            let name = f.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            name.starts_with(&prefix) && name.contains(".pkg.tar") && !name.ends_with(".sig")
+        })
+    })
 }
 
 /// Bytes per second downloads are taken to run at, until a run has measured
@@ -468,6 +516,7 @@ pub fn update(cfg: &Config, progress: &Progress, control: &Control) -> Outcome {
     // A loop rather than one retry: fixing one problem often uncovers the
     // next. Each remedy is applied once at most, so this always ends.
     let (mut extra, mut tried, mut held): (Vec<String>, Vec<Failure>, Vec<String>) = (vec![], vec![], vec![]);
+    let mut tied = Vec::new();
     let mut attempt = 0;
     loop {
         let _ = std::fs::File::create(&logfile);
@@ -503,7 +552,7 @@ pub fn update(cfg: &Config, progress: &Progress, control: &Control) -> Outcome {
                 .iter()
                 .filter(|l| !held.iter().any(|h| l.split_whitespace().next() == Some(h.as_str())))
                 .count() as u64;
-            return Outcome { ok: true, count, held };
+            return Outcome { ok: true, count, held, ties: tied };
         }
 
         // Stopped from the desktop, not failed. After a pause the same try
@@ -563,6 +612,7 @@ pub fn update(cfg: &Config, progress: &Progress, control: &Control) -> Outcome {
                     extra.push(p.clone());
                 }
                 log::warn(format!("Holding back {} and retrying without them", b.join(" ")));
+                tied = ties(&text);
                 held = b;
             }
             Failure::Filesystem => {
@@ -671,6 +721,9 @@ mod tests {
         assert_eq!(blockers(log), vec!["baz".to_string(), "libfoo".to_string()]);
         let log = ":: installing audit (4.2.2-1.1) breaks dependency 'audit=4.2.1' required by lib32-audit\n";
         assert_eq!(blockers(log), vec!["audit".to_string()]);
+        let tie = Tie { pkg: "audit".into(), dep: "audit=4.2.1".into(), by: "lib32-audit".into() };
+        assert_eq!(ties(log), vec![tie]);
+        assert!(ties(":: removing libfoo breaks dependency 'libfoo' required by bar").is_empty());
     }
 
     #[test]

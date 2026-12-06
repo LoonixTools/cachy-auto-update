@@ -239,11 +239,19 @@ pub fn main(args: &[String]) -> i32 {
     progress.tail_start();
 
     let mut failed = false;
-    let pac = pacman::update(&cfg, &progress, &control);
+    let mut pac = pacman::update(&cfg, &progress, &control);
     failed |= !pac.ok;
 
     // Between the steps the run waits while paused, and stops once cancelled.
-    let aur = if cfg.aur && control.wait(&progress) { aur::update(&cfg, &progress, &control) } else { aur::Outcome::default() };
+    let mut untied = 0;
+    if cfg.aur && !pac.ties.is_empty() && control.wait(&progress) {
+        let (done, n) = aur::untie(&cfg, &progress, &control, &pac.ties);
+        pac.held.retain(|p| !done.contains(p));
+        pac.count += done.len() as u64;
+        untied = n;
+    }
+    let mut aur = if cfg.aur && control.wait(&progress) { aur::update(&cfg, &progress, &control) } else { aur::Outcome::default() };
+    aur.count += untied;
     let fp = if cfg.flatpak && control.wait(&progress) {
         flatpak::update(&cfg, &progress, &control)
     } else {

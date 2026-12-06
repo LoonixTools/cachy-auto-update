@@ -99,8 +99,10 @@ stop to ask whether a conflicting package may be removed, the transaction is
 retried once with that question answered affirmatively, unless
 _AutoResolveConflicts_ is turned off. Files on disk that collide with a package
 are *not* forced. That stays a human decision. A signature failure triggers one
-keyring refresh and one retry. Any other failure, mostly a mirror that was down,
-gets one more try with fresh package databases.
+keyring refresh and one retry. A package whose update would break an installed
+package, mostly an AUR package that has not caught up, is held back, and the
+rest is updated. Any other failure, mostly a mirror that was down, gets one more
+try with fresh package databases.
 
 AUR packages are built and installed as the locked *cachy-auto-update* system
 account, because *makepkg*(8) refuses to run as root. That account has no

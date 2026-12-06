@@ -365,19 +365,20 @@ fn classify(log: &str) -> Failure {
 /// The packages in the way of an otherwise fine upgrade:
 ///
 ///   :: removing libfoo breaks dependency 'libfoo' required by bar
+///   :: installing foo (2-1) breaks dependency 'foo=1' required by bar
 ///   :: unable to satisfy dependency 'foo' required by bar
 ///
-/// In the first the package being removed is the one to keep; in the second
-/// it is the package that cannot be installed.
+/// In the first two the package being removed or upgraded is the one to
+/// keep as it is; in the last it is the package that cannot be installed.
 fn blockers(log: &str) -> Vec<String> {
     let mut out = Vec::new();
     for line in log.lines() {
-        if let Some(i) = line.find("removing ")
-            && line[i..].contains(" breaks dependency")
-        {
-            if let Some(name) = line[i + 9..].split_whitespace().next() {
-                out.push(name.to_string());
-            }
+        let changed = ["removing ", "installing "].into_iter().find_map(|w| {
+            let rest = &line[line.find(w)? + w.len()..];
+            rest.contains(" breaks dependency").then(|| rest.split_whitespace().next())?
+        });
+        if let Some(name) = changed {
+            out.push(name.to_string());
         } else if line.contains("unable to satisfy dependency '")
             && let Some((_, by)) = line.split_once("' required by ")
             && let Some(name) = by.split_whitespace().next()
@@ -543,9 +544,10 @@ pub fn update(cfg: &Config, progress: &Progress, control: &Control) -> Outcome {
                 extra.push("--ask=20".into());
             }
             Failure::Dependency => {
-                // Something installed still needs a package the repos drop,
-                // most often an AUR package that has not caught up. One stuck
-                // package must not block every other update: hold it back.
+                // Something installed still needs a package the repos drop
+                // or upgrade, most often an AUR package that has not caught
+                // up. One stuck package must not block every other update:
+                // hold it back.
                 let b = blockers(&text);
                 if b.is_empty() {
                     log::error("Dependency problem with no package to hold back");
@@ -662,6 +664,8 @@ mod tests {
         assert_eq!(classify(":: a and b are in conflict"), Failure::Conflict);
         let log = ":: removing libfoo breaks dependency 'libfoo' required by bar\n:: unable to satisfy dependency 'x' required by baz\n";
         assert_eq!(blockers(log), vec!["baz".to_string(), "libfoo".to_string()]);
+        let log = ":: installing audit (4.2.2-1.1) breaks dependency 'audit=4.2.1' required by lib32-audit\n";
+        assert_eq!(blockers(log), vec!["audit".to_string()]);
     }
 
     #[test]

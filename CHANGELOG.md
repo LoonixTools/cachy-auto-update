@@ -2,6 +2,20 @@
 
 What each release brings, newest first. The [GitHub releases](https://github.com/LoonixTools/cachy-auto-update/releases) add every commit that went into it.
 
+## v2.1.0
+
+_2026-12-06_
+
+Welcome to cachy-auto-update `v2.1.0`! Updates no longer get stuck on a single package. What cannot update right now is held back, everything else still goes through, and it catches up on its own later.
+
+### Highlights
+
+- A system package that would break an AUR package is held back, and the rest still updates
+- Once the AUR catches up, both are updated together, with no need to step in
+- A Flatpak that does not update is held back, and the other Flatpaks still update
+- 10 more languages: Czech, Dutch, Hungarian, Indonesian, Polish, Romanian, Swedish, Turkish, Ukrainian and Vietnamese
+- Notification settings that have no effect are greyed out
+
 ## v2.0.2
 
 _2026-11-21_

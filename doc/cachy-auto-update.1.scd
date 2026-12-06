@@ -123,9 +123,10 @@ those helpers is running.
 
 Flatpak system installations are updated directly as root, user installations
 inside each user's own account. When an update fails, the installation is
-checked with *flatpak repair* and the update is tried once more. AppImages are
-updated through Gear Lever, for users with a graphical session, and AppImages
-whose application is currently running are skipped.
+checked with *flatpak repair* and the update is tried once more. If that fails
+too, each app is updated on its own, and an app that still fails is held back.
+AppImages are updated through Gear Lever, for users with a graphical session,
+and AppImages whose application is currently running are skipped.
 
 A kernel update that makes a restart necessary is reported by
 *cachy-auto-update status* and the window, not by a notification: the running

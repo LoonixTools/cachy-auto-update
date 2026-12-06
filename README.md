@@ -171,7 +171,7 @@ cachy-auto-update config list  # every setting
 - Package replacements are handled on their own. File conflicts are never overwritten.
 - A signature error refreshes the keyring once and tries again.
 - An AUR package that does not build is held back. Everything else still updates.
-- The same goes for a package whose update would break another one.
+- The same goes for a package whose update would break another one, and for a Flatpak that does not update.
 - Old package versions and AUR build leftovers are cleaned up, so the caches do not fill the disk.
 
 </details>

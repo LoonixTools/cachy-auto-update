@@ -244,12 +244,12 @@ pub fn main(args: &[String]) -> i32 {
 
     // Between the steps the run waits while paused, and stops once cancelled.
     let aur = if cfg.aur && control.wait(&progress) { aur::update(&cfg, &progress, &control) } else { aur::Outcome::default() };
-    let mut fp_count = 0;
-    if cfg.flatpak && control.wait(&progress) {
-        let (ok, n) = flatpak::update(&cfg, &progress, &control);
-        failed |= !ok;
-        fp_count = n;
-    }
+    let fp = if cfg.flatpak && control.wait(&progress) {
+        flatpak::update(&cfg, &progress, &control)
+    } else {
+        flatpak::Outcome::default()
+    };
+    let fp_count = fp.count;
     let ai_count =
         if cfg.appimage && control.wait(&progress) { crate::pkg::appimage::update(&progress, &control) } else { 0 };
     if control.wait(&progress) {
@@ -332,7 +332,7 @@ pub fn main(args: &[String]) -> i32 {
     // announced: a blocker waiting on an upstream fix would otherwise bring
     // the same message every day.
     let prev = state::read_or("held_back", "");
-    let held: Vec<String> = pac.held.iter().chain(aur.held.iter()).cloned().collect();
+    let held: Vec<String> = pac.held.iter().chain(&aur.held).chain(&fp.held).cloned().collect();
     let held = held.join(" ");
     if !held.is_empty() {
         let _ = state::write("held_back", &held);
@@ -407,7 +407,7 @@ fn dry_run(cfg: &Config) -> i32 {
         None => println!("  AUR packages:        skipped"),
     }
     if cfg.flatpak && proc::have("flatpak") {
-        println!("  system Flatpaks:     {}", flatpak::pending_system());
+        println!("  system Flatpaks:     {}", flatpak::pending_system().len());
     } else {
         println!("  system Flatpaks:     skipped");
     }

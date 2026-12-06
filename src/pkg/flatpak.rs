@@ -13,18 +13,26 @@ use crate::{log, proc};
 use std::process::Command;
 use std::time::Duration;
 
-fn count_lines(out: Option<proc::Output>) -> u64 {
-    out.filter(|o| o.ok()).map(|o| o.stdout.lines().filter(|l| !l.trim().is_empty()).count() as u64).unwrap_or(0)
+fn lines(out: Option<proc::Output>) -> Vec<String> {
+    out.filter(|o| o.ok())
+        .map(|o| o.stdout.lines().map(str::trim).filter(|l| !l.is_empty()).map(String::from).collect())
+        .unwrap_or_default()
 }
 
-pub fn pending_system() -> u64 {
-    count_lines(proc::run("flatpak", &["remote-ls", "--system", "--updates", "--columns=application"], Duration::from_secs(300)))
+/// The refs with an update, such as `app/org.foo.Bar/x86_64/stable`.
+pub fn pending_system() -> Vec<String> {
+    lines(proc::run("flatpak", &["remote-ls", "--system", "--updates", "--columns=ref"], Duration::from_secs(300)))
 }
 
-fn pending_user(u: &User) -> u64 {
+fn pending_user(u: &User) -> Vec<String> {
     let mut cmd = users::as_user(u, "flatpak");
-    cmd.args(["remote-ls", "--user", "--updates", "--columns=application"]);
-    count_lines(proc::output(&mut cmd, Duration::from_secs(300)))
+    cmd.args(["remote-ls", "--user", "--updates", "--columns=ref"]);
+    lines(proc::output(&mut cmd, Duration::from_secs(300)))
+}
+
+/// The app in a ref: `org.foo.Bar`.
+fn app(r: &str) -> String {
+    r.split('/').nth(1).unwrap_or(r).to_string()
 }
 
 fn has_user_install(u: &User) -> bool {
@@ -33,8 +41,8 @@ fn has_user_install(u: &User) -> bool {
 
 /// System and user apps pending. Only for the bar.
 pub fn forecast() -> (u64, u64) {
-    let mine = users::human_users().iter().filter(|u| has_user_install(u)).map(pending_user).sum();
-    (pending_system(), mine)
+    let mine = users::human_users().iter().filter(|u| has_user_install(u)).map(|u| pending_user(u).len() as u64).sum();
+    (pending_system().len() as u64, mine)
 }
 
 /// The next part on the bar: this many apps, from now. Flatpak prints
@@ -71,14 +79,45 @@ fn repair(progress: &Progress, control: &Control, mut cmd: Command) -> bool {
     !control.cancelled()
 }
 
-/// A failure is reported but never stops the rest of the run. Returns
-/// (ok, apps updated).
-pub fn update(cfg: &Config, progress: &Progress, control: &Control) -> (bool, u64) {
+/// When the whole update fails even after a repair: each ref on its own. One
+/// app its remote cannot give, say because it went back to an older version,
+/// must not keep the others from updating. Returns how many went through and
+/// the apps that did not.
+fn one_by_one(progress: &Progress, control: &Control, refs: &[String], mk: &dyn Fn() -> Command) -> (u64, Vec<String>) {
+    let (mut done, mut stuck) = (0, Vec::new());
+    for r in refs {
+        if control.cancelled() {
+            break;
+        }
+        if run(progress, control, &|| {
+            let mut c = mk();
+            c.arg(r);
+            c
+        }) {
+            done += 1;
+        } else if !control.cancelled() {
+            log::warn(format!("Could not update {}, skipping it", app(r)));
+            stuck.push(app(r));
+        }
+    }
+    (done, stuck)
+}
+
+/// What the Flatpak step did.
+#[derive(Default)]
+pub struct Outcome {
+    pub count: u64,
+    /// Apps that failed on their own and were skipped.
+    pub held: Vec<String>,
+}
+
+/// An app that fails is held back and never stops the rest of the run.
+pub fn update(cfg: &Config, progress: &Progress, control: &Control) -> Outcome {
     if !proc::have("flatpak") {
         progress.drop_steps(&["flatpak", "userflatpak"]);
-        return (true, 0);
+        return Outcome::default();
     }
-    let (mut ok, mut count) = (true, 0);
+    let mut out = Outcome::default();
     progress.step("flatpak", "Updating Flatpak apps", 0);
 
     // Fresh appstream data first, so remote-ls sees current versions.
@@ -90,7 +129,7 @@ pub fn update(cfg: &Config, progress: &Progress, control: &Control) -> (bool, u6
     });
     progress.tick_stop();
     if control.cancelled() {
-        return (true, count);
+        return out;
     }
 
     let system_update = || {
@@ -99,35 +138,40 @@ pub fn update(cfg: &Config, progress: &Progress, control: &Control) -> (bool, u6
         c
     };
     let pending = pending_system();
-    if pending > 0 {
-        log::info(format!("Updating {pending} system Flatpak(s)"));
-        part(progress, "flatpak", pending);
+    let n = pending.len() as u64;
+    if n > 0 {
+        log::info(format!("Updating {n} system Flatpak(s)"));
+        part(progress, "flatpak", n);
         let mut repair_cmd = Command::new("flatpak");
         repair_cmd.args(["repair", "--system"]);
         let done = run(progress, control, &system_update)
             || (repair(progress, control, repair_cmd) && run(progress, control, &system_update));
-        progress.tick_stop();
         if done {
-            count += pending;
-            progress.item(pending, pending);
-        } else if control.cancelled() {
-            return (true, count);
-        } else {
-            log::warn("System Flatpak update failed");
-            ok = false;
+            out.count += n;
+        } else if !control.cancelled() {
+            log::info("Updating the system Flatpaks one by one");
+            let (done, stuck) = one_by_one(progress, control, &pending, &system_update);
+            out.count += done;
+            out.held.extend(stuck);
         }
+        progress.tick_stop();
+        if control.cancelled() {
+            return out;
+        }
+        progress.item(n, n);
     } else {
         log::info("No system Flatpak updates pending");
     }
 
     for user in users::human_users() {
         if control.cancelled() {
-            return (true, count);
+            return out;
         }
         if !has_user_install(&user) {
             continue;
         }
-        let n = pending_user(&user);
+        let pending = pending_user(&user);
+        let n = pending.len() as u64;
         if n == 0 {
             continue;
         }
@@ -142,16 +186,19 @@ pub fn update(cfg: &Config, progress: &Progress, control: &Control) -> (bool, u6
         repair_cmd.args(["repair", "--user"]);
         let done = run(progress, control, &update)
             || (repair(progress, control, repair_cmd) && run(progress, control, &update));
-        progress.tick_stop();
         if done {
-            count += n;
-            progress.item(n, n);
-        } else if control.cancelled() {
-            return (true, count);
-        } else {
-            log::warn(format!("User Flatpak update failed for {}", user.name));
-            ok = false;
+            out.count += n;
+        } else if !control.cancelled() {
+            log::info(format!("Updating the user Flatpaks of {} one by one", user.name));
+            let (done, stuck) = one_by_one(progress, control, &pending, &update);
+            out.count += done;
+            out.held.extend(stuck);
         }
+        progress.tick_stop();
+        if control.cancelled() {
+            return out;
+        }
+        progress.item(n, n);
     }
 
     // Unused runtimes are Flatpak's orphans. Removing them removes installed
@@ -159,5 +206,7 @@ pub fn update(cfg: &Config, progress: &Progress, control: &Control) -> (bool, u6
     if cfg.remove_orphans && !control.cancelled() {
         log::run_logged(Command::new("flatpak").args(["uninstall", "--system", "--unused", "--noninteractive", "--assumeyes"]));
     }
-    (ok, count)
+    out.held.sort();
+    out.held.dedup();
+    out
 }

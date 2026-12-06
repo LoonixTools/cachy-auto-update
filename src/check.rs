@@ -81,7 +81,7 @@ fn count_aur(skip: &HashSet<String>) -> Option<u64> {
     Some(count)
 }
 
-fn count_flatpak() -> Option<u64> {
+fn count_flatpak(skip: &HashSet<String>) -> Option<u64> {
     if !proc::have("flatpak") {
         return None;
     }
@@ -89,7 +89,7 @@ fn count_flatpak() -> Option<u64> {
     if !out.ok() {
         return None;
     }
-    let apps: HashSet<&str> = out.stdout.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    let apps: HashSet<&str> = out.stdout.lines().map(str::trim).filter(|l| !l.is_empty() && !skip.contains(*l)).collect();
     Some(apps.len() as u64)
 }
 
@@ -103,7 +103,7 @@ pub fn count_updates(cfg: &Config) -> Option<u64> {
         counts.push(count_aur(&skip));
     }
     if cfg.flatpak {
-        counts.push(count_flatpak());
+        counts.push(count_flatpak(&skip));
     }
     let known: Vec<u64> = counts.into_iter().flatten().collect();
     (!known.is_empty()).then(|| known.iter().sum())

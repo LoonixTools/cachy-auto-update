@@ -210,7 +210,7 @@ sudo systemd-sysusers && sudo systemd-tmpfiles --create
 sudo cachy-auto-update enable
 ```
 
-Building needs `rust`, `libxkbcommon` and `wayland`. Optional at run time: `pacman-contrib`, an AUR helper,
+Building needs `rust` 1.95 or newer, `libxkbcommon` and `wayland`. Optional at run time: `pacman-contrib`, an AUR helper,
 `flatpak`, Gear Lever.
 
 </details>

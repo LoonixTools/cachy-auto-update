@@ -1,0 +1,62 @@
+name: release
+
+# Builds the Arch tarball and attaches it to the release. The AUR package
+# cachy-auto-update-bin installs it, so users do not have to build Rune.
+# Started by hand with a tag, it adds the tarball to an older release.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release to build, for example v2.1.0
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  tarball:
+    name: Arch Linux tarball
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Install the build tools
+        run: |
+          pacman -Syu --noconfirm --needed git base-devel rust pkgconf zstd \
+            libxkbcommon wayland scdoc github-cli
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
+
+      # A tag from before this workflow has no build script yet: take it
+      # from the commit the workflow runs from.
+      - name: Get the build script
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          [ -f packaging/build-tarball.sh ] || git checkout "$GITHUB_SHA" -- packaging/build-tarball.sh
+
+      - name: Check the tag against Cargo.toml
+        run: |
+          want="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          [ "${TAG#v}" = "$want" ] || { echo "tag $TAG, Cargo.toml says $want"; exit 1; }
+
+      - run: packaging/build-tarball.sh
+
+      - name: Install it and run it
+        run: |
+          tar -xpf dist/*.tar.zst --strip-components=1 -C /
+          for f in /usr/bin/cachy-auto-update*; do
+            if ldd "$f" | grep 'not found'; then echo "$f is missing a library"; exit 1; fi
+          done
+          cachy-auto-update --version
+
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" dist/*.tar.zst --clobber --repo "$GITHUB_REPOSITORY"

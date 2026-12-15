@@ -2,6 +2,12 @@
 
 What each release brings, newest first. The [GitHub releases](https://github.com/LoonixTools/cachy-auto-update/releases) add every commit that went into it.
 
+## v2.1.1
+
+_2026-12-15_
+
+A small patch. The desktop no longer shows an extra "Cleaning up after the update (Finished)" message after every update. The app also follows the language you picked in the KDE system settings, and so do its notifications.
+
 ## v2.1.0
 
 _2026-12-06_

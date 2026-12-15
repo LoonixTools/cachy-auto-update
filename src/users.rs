@@ -118,12 +118,13 @@ pub fn user_has(user: &User, program: &str) -> bool {
 /// Best guess at the locale the user's desktop runs in, so a notification
 /// does not arrive in English on a German machine.
 pub fn locale_of(user: &User) -> String {
-    if std::path::Path::new(&format!("/run/user/{}", user.uid)).is_dir()
-        && let Some(out) = proc::output(as_user(user, "systemctl").args(["--user", "show-environment"]), Duration::from_secs(10))
-        && let Some(lang) = out.stdout.lines().find_map(|l| l.strip_prefix("LANG="))
-        && !lang.is_empty()
-    {
-        return lang.to_string();
-    }
-    crate::i18n::system_locale().unwrap_or_else(|| "C".into())
+    let env = std::path::Path::new(&format!("/run/user/{}", user.uid))
+        .is_dir()
+        .then(|| proc::output(as_user(user, "systemctl").args(["--user", "show-environment"]), Duration::from_secs(10)))
+        .flatten()
+        .map(|out| out.stdout)
+        .unwrap_or_default();
+    crate::i18n::locale_from(|var| {
+        env.lines().find_map(|l| l.strip_prefix(var)?.strip_prefix('=')).map(String::from)
+    })
 }

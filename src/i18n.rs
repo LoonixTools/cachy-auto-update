@@ -64,8 +64,7 @@ pub fn languages() -> Vec<(&'static str, &'static str)> {
 }
 
 /// The locale user-facing text is shown in: the language picked in the
-/// window, else the standard POSIX order: LC_ALL wins, and LC_ALL=C really
-/// means English.
+/// window, else the one of the desktop.
 pub fn ui_locale() -> String {
     if let Some(l) = ui_language() {
         return l;
@@ -74,14 +73,33 @@ pub fn ui_locale() -> String {
 }
 
 fn env_locale() -> String {
-    for var in ["CAU_UI_LOCALE", "LC_ALL", "LC_MESSAGES", "LANG"] {
-        if let Ok(v) = std::env::var(var)
-            && !v.is_empty()
-        {
-            return v;
-        }
+    let var = |v: &str| std::env::var(v).ok().filter(|v| !v.is_empty());
+    var("CAU_UI_LOCALE").unwrap_or_else(|| locale_from(var))
+}
+
+/// The locale an environment asks for, or the one of the system if it names
+/// none. `var` reads a variable. As in gettext, LC_ALL=C really means
+/// English; else LANGUAGE wins, a list such as "de:en_US". KDE puts the
+/// language picked in its settings there and leaves LANG alone.
+pub fn locale_from(var: impl Fn(&str) -> Option<String>) -> String {
+    let var = |v: &str| var(v).filter(|v| !v.is_empty());
+    let locale = ["LC_ALL", "LC_MESSAGES", "LANG"]
+        .into_iter()
+        .find_map(var)
+        .or_else(system_locale)
+        .unwrap_or_else(|| "C".into());
+    if matches!(base(&locale), "C" | "POSIX") {
+        return locale;
     }
-    system_locale().unwrap_or_else(|| "C".into())
+    let languages = var("LANGUAGE").unwrap_or_default();
+    // The first one there are texts for. English needs no catalog.
+    let known = languages.split(':').find(|l| base(l) == "en" || catalog(l).is_some());
+    known.map_or(locale, String::from)
+}
+
+/// The language of a locale: "de" for "de_DE.UTF-8".
+fn base(locale: &str) -> &str {
+    locale.split(['_', '.', '@']).next().unwrap_or("")
 }
 
 /// LANG from /etc/locale.conf.
@@ -97,8 +115,7 @@ pub fn system_locale() -> Option<String> {
 /// for the language and region ("pt_BR") first, then one for the language.
 fn catalog(locale: &str) -> Option<&'static [(&'static str, &'static str)]> {
     let full = locale.split(['.', '@']).next().unwrap_or("");
-    let lang = full.split('_').next().unwrap_or("");
-    [full, lang].into_iter().find_map(|l| CATALOGS.iter().find(|(c, _)| *c == l).map(|(_, c)| *c))
+    [full, base(locale)].into_iter().find_map(|l| CATALOGS.iter().find(|(c, _)| *c == l).map(|(_, c)| *c))
 }
 
 /// `msgid` in `locale`, or `msgid` itself when it has no translation.
@@ -225,6 +242,24 @@ mod tests {
         assert_eq!(tr_in("vi_VN.UTF-8", "Settings"), "Cài đặt");
         assert_eq!(tr_in("hu_HU.UTF-8", "Settings"), "Beállítások");
         assert_eq!(tr_in("ro_RO.UTF-8", "Settings"), "Setări");
+    }
+
+    #[test]
+    fn the_language_of_the_desktop_is_found() {
+        let locale = |vars: &[(&str, &str)]| {
+            locale_from(|v| vars.iter().find(|(k, _)| *k == v).map(|(_, text)| text.to_string()))
+        };
+        assert_eq!(locale(&[("LANG", "de_DE.UTF-8")]), "de_DE.UTF-8");
+        assert_eq!(locale(&[("LANG", "en_US.UTF-8"), ("LC_MESSAGES", "fr_FR.UTF-8")]), "fr_FR.UTF-8");
+        assert_eq!(locale(&[("LANG", "en_US.UTF-8"), ("LC_ALL", ""), ("LANGUAGE", "")]), "en_US.UTF-8");
+        // KDE: the picked language is in LANGUAGE, LANG stays.
+        assert_eq!(locale(&[("LANG", "en_US.UTF-8"), ("LANGUAGE", "de:en_US")]), "de");
+        assert_eq!(locale(&[("LANG", "de_DE.UTF-8"), ("LANGUAGE", "en_US:de")]), "en_US");
+        // One without texts is skipped, for the next one or LANG.
+        assert_eq!(locale(&[("LANG", "en_US.UTF-8"), ("LANGUAGE", "pt_PT:es")]), "es");
+        assert_eq!(locale(&[("LANG", "es_ES.UTF-8"), ("LANGUAGE", "pt_PT")]), "es_ES.UTF-8");
+        assert_eq!(locale(&[("LANG", "de_DE.UTF-8"), ("LC_ALL", "C"), ("LANGUAGE", "de")]), "C");
+        assert_eq!(locale(&[("LANG", "C.UTF-8"), ("LANGUAGE", "de")]), "C.UTF-8");
     }
 
     #[test]

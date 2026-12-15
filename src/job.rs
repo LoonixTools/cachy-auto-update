@@ -11,8 +11,7 @@
 //!   total<TAB>n / done<TAB>n   the item counter
 //!   percent<TAB>n              overall progress, 0-100
 //!   suspended<TAB>0|1          paused, or running again
-//!   end[<TAB>message]          finish; a message marks the job as failed
-//!   killed                     finish after a cancel, without a message
+//!   end[<TAB>message]          finish; with a message, shown as failed with it
 //!
 //! It prints "ready" once the entry is open, then a line per click on Cancel
 //! or Pause: "cancel", "pause" or "resume".
@@ -54,14 +53,14 @@ impl Job {
     }
 
     /// Always ends explicitly: a job whose owner just disappears is shown as
-    /// a crash. The error code decides the label. 100 is a user-defined
+    /// a crash. The error code decides what stays. 100 is a user-defined
     /// error, shown with the message. 1 is KilledJobError, which Plasma
-    /// drops without a word: right for a cancelled run.
-    async fn close(&mut self, message: &str, code: Option<u32>) {
-        let code = code.or((!message.is_empty()).then_some(100));
-        if let Some(code) = code {
-            self.call("setError", &(code,)).await;
-        }
+    /// drops without a word. No error at all would leave the last step behind
+    /// as a message, "Cleaning up after the update (Finished)", next to the
+    /// run's own one.
+    async fn close(&mut self, message: &str) {
+        let code: u32 = if message.is_empty() { 1 } else { 100 };
+        self.call("setError", &(code,)).await;
         self.call("terminate", &(message,)).await;
         self.path = None;
     }
@@ -168,7 +167,7 @@ async fn run(controls: bool) {
         }
     }
     // The run went away without saying goodbye.
-    job.close("", None).await;
+    job.close("").await;
 }
 
 /// The next signal's name. Other messages on the stream give an empty name.
@@ -224,11 +223,7 @@ async fn handle(job: &mut Job, e: &mut Entry, f: &[&str]) -> bool {
                 e.percent = e.target;
                 job.call("setPercent", &(e.percent,)).await;
             }
-            job.close(arg, None).await;
-            return false;
-        }
-        "killed" => {
-            job.close("", Some(1)).await;
+            job.close(arg).await;
             return false;
         }
         _ => {}

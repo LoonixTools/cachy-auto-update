@@ -418,10 +418,9 @@ impl Progress {
     /// an entry whose owner just vanishes is reported by the desktop as a
     /// crash. Safe to call twice.
     ///
-    ///   Ok         the bar fills and the entry goes away
-    ///   Failed     the entry goes away where the bar got to, labelled
-    ///              as failed with `msgid` when given
-    ///   Cancelled  the entry goes away without a word: the click said it all
+    /// The entry goes away without a word, as the run has its own messages.
+    /// With `msgid` it stays, labelled as failed with it. Only for `Ok` does
+    /// the bar fill first.
     pub fn end(&self, outcome: Outcome, msgid: &str) {
         self.tick_stop();
         self.tail_stop();
@@ -433,10 +432,7 @@ impl Progress {
                 i.send("percent\t100");
             }
             for s in &mut i.sessions {
-                let line = match outcome {
-                    Outcome::Cancelled => "killed".to_string(),
-                    _ => format!("end\t{}", if msgid.is_empty() { "" } else { tr_in(&s.locale, msgid) }),
-                };
+                let line = format!("end\t{}", if msgid.is_empty() { "" } else { tr_in(&s.locale, msgid) });
                 write_line(s, &line);
                 s.stdin = None;
             }

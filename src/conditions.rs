@@ -6,9 +6,12 @@
 use crate::config::Config;
 use crate::i18n::{tr, trf};
 use crate::{proc, state, users};
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-fn read(path: &std::path::Path, name: &str) -> Option<String> {
+const POWER_SUPPLY: &str = "/sys/class/power_supply";
+
+fn read(path: &Path, name: &str) -> Option<String> {
     std::fs::read_to_string(path.join(name)).ok().map(|s| s.trim().to_string())
 }
 
@@ -18,7 +21,7 @@ pub fn on_ac() -> bool {
     if proc::have("systemd-ac-power") {
         return proc::quiet(&mut std::process::Command::new("systemd-ac-power"));
     }
-    if let Ok(dir) = std::fs::read_dir("/sys/class/power_supply") {
+    if let Ok(dir) = std::fs::read_dir(POWER_SUPPLY) {
         for ps in dir.flatten().map(|e| e.path()) {
             if read(&ps, "type").as_deref() == Some("Mains") && read(&ps, "online").as_deref() == Some("1") {
                 return true;
@@ -26,30 +29,33 @@ pub fn on_ac() -> bool {
         }
     }
     // No adapter online: a machine without a battery is a desktop.
-    battery_percent().is_none()
+    !has_battery()
 }
 
-/// The average charge of the system batteries, or None without one. Mice and
-/// headsets report batteries too; their scope is not System.
+/// The batteries that run the computer. Mice and headsets report batteries
+/// too; their scope is not System.
+fn batteries(dir: &Path) -> Vec<PathBuf> {
+    let Ok(dir) = std::fs::read_dir(dir) else { return vec![] };
+    dir.flatten()
+        .map(|e| e.path())
+        .filter(|ps| {
+            read(ps, "type").as_deref() == Some("Battery")
+                && read(ps, "scope").is_none_or(|s| s == "System")
+                && read(ps, "present").is_none_or(|p| p == "1")
+        })
+        .collect()
+}
+
+/// Whether the computer can run on a battery at all.
+pub fn has_battery() -> bool {
+    !batteries(Path::new(POWER_SUPPLY)).is_empty()
+}
+
+/// The average charge of the batteries, or None without one.
 pub fn battery_percent() -> Option<i64> {
-    let dir = std::fs::read_dir("/sys/class/power_supply").ok()?;
-    let (mut sum, mut count) = (0, 0);
-    for ps in dir.flatten().map(|e| e.path()) {
-        if read(&ps, "type").as_deref() != Some("Battery") {
-            continue;
-        }
-        if read(&ps, "scope").is_some_and(|s| s != "System") {
-            continue;
-        }
-        if read(&ps, "present").is_some_and(|p| p != "1") {
-            continue;
-        }
-        if let Some(cap) = read(&ps, "capacity").and_then(|c| c.parse::<i64>().ok()) {
-            sum += cap;
-            count += 1;
-        }
-    }
-    (count > 0).then(|| sum / count)
+    let charge = |ps: &PathBuf| read(ps, "capacity")?.parse::<i64>().ok();
+    let charges: Vec<i64> = batteries(Path::new(POWER_SUPPLY)).iter().filter_map(charge).collect();
+    (!charges.is_empty()).then(|| charges.iter().sum::<i64>() / charges.len() as i64)
 }
 
 /// RequireAC and MinBatteryPercent. Err holds the reason, translated.
@@ -191,6 +197,26 @@ mod tests {
 
     fn cfg(hours: &str, interval: &str) -> Config {
         Config::from_raw(HashMap::from([("UpdateHours".into(), hours.into()), ("UpdateInterval".into(), interval.into())]))
+    }
+
+    #[test]
+    fn only_the_computers_own_batteries_count() {
+        let dir = std::env::temp_dir().join(format!("cau-power-{}", std::process::id()));
+        let supply = |name: &str, files: &[(&str, &str)]| {
+            std::fs::create_dir_all(dir.join(name)).unwrap();
+            for (file, text) in files {
+                std::fs::write(dir.join(name).join(file), format!("{text}\n")).unwrap();
+            }
+        };
+        assert!(batteries(&dir).is_empty(), "no folder at all");
+        supply("AC", &[("type", "Mains"), ("online", "1")]);
+        supply("hidpp_battery_0", &[("type", "Battery"), ("scope", "Device"), ("capacity", "80")]);
+        supply("BAT1", &[("type", "Battery"), ("present", "0")]);
+        assert!(batteries(&dir).is_empty(), "a mouse, and an empty slot");
+        // Not every battery reports its charge.
+        supply("BAT0", &[("type", "Battery"), ("present", "1")]);
+        assert_eq!(batteries(&dir), [dir.join("BAT0")]);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

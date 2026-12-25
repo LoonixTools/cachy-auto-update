@@ -141,7 +141,7 @@ cachy-auto-update config list  # every setting
 | | |
 |---|---|
 | Once a week | ✅ Updates (change it in the settings) |
-| Battery below 30 % | ⏸️ Waits (on power it runs) |
+| Battery below 30 % | ⏸️ Waits (on power it runs). The settings for this only show on a computer with a battery |
 | A game is running | ⏸️ Waits |
 | pacman, yay or paru is running | ⏸️ Waits |
 | Shutdown or suspend during an update | 🚫 Blocked until it is done, or until you click **Cancel** |

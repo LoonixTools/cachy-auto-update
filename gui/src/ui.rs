@@ -6,7 +6,7 @@ use cachy_auto_update::i18n::{tr, trf};
 use cachy_auto_update::paths::NOW_UNIT;
 use cachy_auto_update::reboot::Then;
 use cachy_auto_update::status::{LastResult, Next, RunProgress, Status};
-use cachy_auto_update::{check, state, status};
+use cachy_auto_update::{check, conditions, state, status};
 use rune::{AppHandle, TextEdit};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -100,6 +100,8 @@ pub struct Snapshot {
     pub progress: Option<RunProgress>,
     /// The running update shuts down or restarts the computer when done.
     pub then: Option<Then>,
+    /// The computer has a battery.
+    pub battery: bool,
 }
 
 impl Snapshot {
@@ -111,6 +113,7 @@ impl Snapshot {
             running,
             progress: if running { status::run_progress() } else { None },
             then: if running { cachy_auto_update::reboot::announced() } else { None },
+            battery: conditions::has_battery(),
         }
     }
 }
@@ -151,6 +154,8 @@ pub struct Ui {
     pub check_at: u64,
     pub next: Next,
     pub conditions: Option<Conditions>,
+    /// The computer has a battery. Without one, its settings are not shown.
+    pub battery: bool,
     /// The select that is open.
     pub open: Option<&'static str>,
     pub ignore: TextEdit,
@@ -186,6 +191,7 @@ impl Ui {
             check_at: state::now() + first,
             next: Next::Unknown,
             conditions: None,
+            battery: snap.battery,
             open: None,
             ignore,
             log_all: false,
@@ -223,6 +229,7 @@ impl Ui {
         self.status = snap.status;
         self.running = snap.running;
         self.progress = snap.progress;
+        self.battery = snap.battery;
         if self.running {
             self.starting = false;
         }

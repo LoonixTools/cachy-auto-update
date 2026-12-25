@@ -48,6 +48,7 @@ fn scene_base() -> Ui {
         running: false,
         progress: None,
         then: None,
+        battery: true,
     };
     let mut ui = Ui::new(None, snap);
     ui.pending = Some(0);
@@ -113,6 +114,11 @@ const SCENES: &[Scene] = &[
         s.cfg.raw.insert("UpdateHours".into(), "3-6".into());
         s.cfg.raw.insert("AutoReboot".into(), "always".into());
         s.cfg = Config::from_raw(std::mem::take(&mut s.cfg.raw));
+    }),
+    // A computer with no battery.
+    ("desktop", |s| {
+        s.pane = Pane::Schedule;
+        s.battery = false;
     }),
     ("what", |s| s.pane = Pane::Updates),
     ("notifications", |s| s.pane = Pane::Notifications),

@@ -74,30 +74,31 @@ pub fn schedule(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
                 choices("AutoReboot", |v| status::reboot_text(&loc, Reboot::parse(v)).to_string()),
             )],
         ))
-        .child(section(
+        .child(section(p, "wait", tr("Wait while"), wait_rows(ui, p, layer)))
+}
+
+/// What an update waits for. The battery only where there is one.
+fn wait_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<El> {
+    let mut rows = vec![toggle_row(
+        ui,
+        p,
+        "SkipWhenGaming",
+        tr("Postpone while a game is running"),
+        Some(tr("Also while a video plays full screen. It tries again an hour later.")),
+    )];
+    if ui.battery {
+        rows.push(toggle_row(ui, p, "RequireAC", tr("Only update on mains power"), None));
+        rows.push(select_row(
+            ui,
             p,
-            "wait",
-            tr("Wait while"),
-            vec![
-                toggle_row(
-                    ui,
-                    p,
-                    "SkipWhenGaming",
-                    tr("Postpone while a game is running"),
-                    Some(tr("Also while a video plays full screen. It tries again an hour later.")),
-                ),
-                toggle_row(ui, p, "RequireAC", tr("Only update on mains power"), None),
-                select_row(
-                    ui,
-                    p,
-                    layer,
-                    "MinBatteryPercent",
-                    tr("Minimum battery level"),
-                    Some(tr("Below this, a laptop on battery waits.")),
-                    choices("MinBatteryPercent", |v| if v == "0" { tr("No minimum").into() } else { format!("{v} %") }),
-                ),
-            ],
-        ))
+            layer,
+            "MinBatteryPercent",
+            tr("Minimum battery level"),
+            Some(tr("Below this, a laptop on battery waits.")),
+            choices("MinBatteryPercent", |v| if v == "0" { tr("No minimum").into() } else { format!("{v} %") }),
+        ));
+    }
+    rows
 }
 
 pub fn updates(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
@@ -279,4 +280,18 @@ pub fn cleanup(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
             ),
         ],
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn battery_settings_need_a_battery() {
+        let p = Paint::new(true, 1.0);
+        let mut ui = crate::scene_base();
+        assert_eq!(wait_rows(&ui, p, &mut vec![]).len(), 3);
+        ui.battery = false;
+        assert_eq!(wait_rows(&ui, p, &mut vec![]).len(), 1, "only games are left");
+    }
 }

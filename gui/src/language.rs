@@ -46,6 +46,7 @@ pub fn row(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         ui.language.clone(),
         choices,
         |s, _, v| s.set_language(v),
+        true,
     )
 }
 

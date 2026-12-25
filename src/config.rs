@@ -37,7 +37,8 @@ const fn s(key: &'static str, kind: Kind, default: &'static str, label: &'static
 
 pub const AUR_HELPERS: &[&str] = &["auto", "paru", "yay", "pikaur"];
 
-/// When the computer restarts by itself after an update.
+/// After which updates the computer restarts by itself (AutoReboot), or a
+/// notification offers it (NotifyReboot).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Reboot {
     Never,
@@ -111,6 +112,7 @@ pub const SETTINGS: &[Setting] = &[
     s("MinimizeProgress", Kind::Bool, "no", "Start the progress bar minimized"),
     s("NotifyOnSuccess", Kind::Bool, "yes", "Notify after a successful update"),
     s("NotifyOnError", Kind::Bool, "yes", "Notify when something goes wrong"),
+    s("NotifyReboot", Kind::Choice(&["no", "needed", "always"]), "needed", "Notify when a restart is needed"),
     s("SkipWhenGaming", Kind::Bool, "yes", "Postpone while a game is running"),
     s("RequireAC", Kind::Bool, "no", "Only update on mains power"),
     s("MinBatteryPercent", Kind::Choice(&["0", "20", "30", "40", "50", "60", "70", "80"]), "30", "Minimum battery level (%)"),
@@ -323,6 +325,7 @@ pub struct Config {
     pub minimize_progress: bool,
     pub notify_success: bool,
     pub notify_error: bool,
+    pub notify_reboot: Reboot,
     pub tray: bool,
     pub cachy_update: bool,
     pub reboot_notify: bool,
@@ -373,6 +376,7 @@ impl Config {
             minimize_progress: b("MinimizeProgress", "no"),
             notify_success: b("NotifyOnSuccess", "yes"),
             notify_error: b("NotifyOnError", "yes"),
+            notify_reboot: Reboot::parse(&get("NotifyReboot", "needed")),
             tray: b("TrayIcon", "yes"),
             cachy_update: b("CachyUpdate", "no"),
             reboot_notify: b("RebootNotification", "no"),
@@ -449,6 +453,15 @@ mod tests {
         assert!(normalize("UpdateHours", "4-6; rm").is_err());
         // Nonsense in the file means any time, never no updates at all.
         assert_eq!(Config::from_raw(HashMap::from([("UpdateHours".into(), "soon".into())])).hours, None);
+    }
+
+    #[test]
+    fn restart_notice_follows_the_kernel_unless_asked() {
+        let cfg = |v: &str| Config::from_raw(HashMap::from([("NotifyReboot".into(), v.into())])).notify_reboot;
+        assert_eq!(Config::from_raw(HashMap::new()).notify_reboot, Reboot::Needed);
+        assert_eq!((cfg("no"), cfg("needed"), cfg("always")), (Reboot::Never, Reboot::Needed, Reboot::Always));
+        assert_eq!(normalize("notifyreboot", "always").unwrap(), ("NotifyReboot", "always".into()));
+        assert!(normalize("NotifyReboot", "sometimes").is_err());
     }
 
     #[test]

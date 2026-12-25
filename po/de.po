@@ -762,3 +762,18 @@ msgstr "Systemstandard"
 
 msgid "Could not save the language."
 msgstr "Die Sprache konnte nicht gespeichert werden."
+
+msgid "Notify when a restart is needed"
+msgstr "Melden, wenn ein Neustart nötig ist"
+
+msgid "With a button to restart right away."
+msgstr "Mit einem Knopf für den sofortigen Neustart."
+
+msgid "Restart recommended"
+msgstr "Neustart empfohlen"
+
+msgid "A restart is recommended to finish the update."
+msgstr "Ein Neustart wird empfohlen, um das Update abzuschließen."
+
+msgid "Restart now"
+msgstr "Jetzt neu starten"

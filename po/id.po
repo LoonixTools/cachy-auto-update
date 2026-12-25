@@ -762,3 +762,18 @@ msgstr "Bawaan sistem"
 
 msgid "Could not save the language."
 msgstr "Tidak bisa menyimpan bahasa."
+
+msgid "Notify when a restart is needed"
+msgstr "Beri tahu saat perlu mulai ulang"
+
+msgid "With a button to restart right away."
+msgstr "Dengan tombol untuk langsung memulai ulang."
+
+msgid "Restart recommended"
+msgstr "Disarankan memulai ulang"
+
+msgid "A restart is recommended to finish the update."
+msgstr "Disarankan memulai ulang untuk menyelesaikan pembaruan."
+
+msgid "Restart now"
+msgstr "Mulai ulang sekarang"

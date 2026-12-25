@@ -762,3 +762,18 @@ msgstr "Domyślny systemu"
 
 msgid "Could not save the language."
 msgstr "Nie udało się zapisać języka."
+
+msgid "Notify when a restart is needed"
+msgstr "Powiadamiaj, gdy potrzebne jest ponowne uruchomienie"
+
+msgid "With a button to restart right away."
+msgstr "Z przyciskiem do natychmiastowego ponownego uruchomienia."
+
+msgid "Restart recommended"
+msgstr "Zalecane ponowne uruchomienie"
+
+msgid "A restart is recommended to finish the update."
+msgstr "Zalecane jest ponowne uruchomienie, aby dokończyć aktualizację."
+
+msgid "Restart now"
+msgstr "Uruchom ponownie teraz"

@@ -86,7 +86,8 @@ pub fn then(t: Then) {
 /// Minutes between the message and the restart.
 const DELAY_MINUTES: u32 = 2;
 
-fn boot_id() -> String {
+/// Changes with every start of the computer.
+pub(crate) fn boot_id() -> String {
     std::fs::read_to_string("/proc/sys/kernel/random/boot_id").map(|s| s.trim().to_string()).unwrap_or_default()
 }
 

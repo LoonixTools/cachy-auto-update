@@ -762,3 +762,18 @@ msgstr "Як у системі"
 
 msgid "Could not save the language."
 msgstr "Не вдалося зберегти мову."
+
+msgid "Notify when a restart is needed"
+msgstr "Повідомляти, коли потрібен перезапуск"
+
+msgid "With a button to restart right away."
+msgstr "З кнопкою для негайного перезапуску."
+
+msgid "Restart recommended"
+msgstr "Рекомендовано перезапуск"
+
+msgid "A restart is recommended to finish the update."
+msgstr "Рекомендовано перезапуск, щоб завершити оновлення."
+
+msgid "Restart now"
+msgstr "Перезапустити зараз"

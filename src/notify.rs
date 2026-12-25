@@ -164,54 +164,58 @@ pub fn deliver_queue() {
     let _ = std::fs::write(&seen_file, format!("{newest}\n"));
 }
 
-fn block_on<F: std::future::Future>(f: F) -> Option<F::Output> {
+pub(crate) fn block_on<F: std::future::Future>(f: F) -> Option<F::Output> {
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?;
     rt.block_on(async { tokio::time::timeout(Duration::from_secs(15), f).await.ok() })
 }
 
-/// Posts a message on the session bus of whoever runs this. The id, if the
-/// server took it. -1 is "the server decides", 0 "until dismissed".
+/// The notification server: its name and interface, and its path.
+pub(crate) const SERVER: &str = "org.freedesktop.Notifications";
+pub(crate) const SERVER_PATH: &str = "/org/freedesktop/Notifications";
+
+/// Posts a message. `actions` are its buttons, a key and a label each. The
+/// id, if the server took it. -1 is "the server decides", 0 "until dismissed".
+pub(crate) async fn post(
+    conn: &zbus::Connection,
+    urgency: Urgency,
+    linger: bool,
+    title: &str,
+    body: &str,
+    actions: &[&str],
+) -> Option<u32> {
+    let mut hints: HashMap<&str, zbus::Variant> = HashMap::new();
+    hints.insert(
+        "urgency",
+        zbus::Variant::U8(match urgency {
+            Urgency::Low => 0,
+            Urgency::Normal => 1,
+            Urgency::Critical => 2,
+        }),
+    );
+    let expire: i32 = if linger { 0 } else { -1 };
+    let message = (PRETTY, 0u32, ICON, title, body, actions, hints, expire);
+    let reply = conn.call_method(Some(SERVER), SERVER_PATH, Some(SERVER), "Notify", &message).await.ok()?;
+    reply.body().deserialize::<u32>().ok()
+}
+
+/// Withdraws a message. One that is already gone is fine.
+pub(crate) async fn withdraw(conn: &zbus::Connection, id: u32) {
+    let _ = conn.call_method(Some(SERVER), SERVER_PATH, Some(SERVER), "CloseNotification", &(id,)).await;
+}
+
+/// Posts a message on the session bus of whoever runs this.
 pub fn desktop_notify(urgency: Urgency, linger: bool, title: &str, body: &str) -> Option<u32> {
     block_on(async {
         let conn = zbus::Connection::session().await.ok()?;
-        let mut hints: HashMap<&str, zbus::Variant> = HashMap::new();
-        hints.insert(
-            "urgency",
-            zbus::Variant::U8(match urgency {
-                Urgency::Low => 0,
-                Urgency::Normal => 1,
-                Urgency::Critical => 2,
-            }),
-        );
-        let expire: i32 = if linger { 0 } else { -1 };
-        let reply = conn
-            .call_method(
-                Some("org.freedesktop.Notifications"),
-                "/org/freedesktop/Notifications",
-                Some("org.freedesktop.Notifications"),
-                "Notify",
-                &(PRETTY, 0u32, ICON, title, body, Vec::<&str>::new(), hints, expire),
-            )
-            .await
-            .ok()?;
-        reply.body().deserialize::<u32>().ok()
+        post(&conn, urgency, linger, title, body, &[]).await
     })
     .flatten()
 }
 
-/// Withdraws a message. One that is already gone is fine.
 pub fn desktop_close(id: u32) {
     block_on(async {
         let Ok(conn) = zbus::Connection::session().await else { return };
-        let _ = conn
-            .call_method(
-                Some("org.freedesktop.Notifications"),
-                "/org/freedesktop/Notifications",
-                Some("org.freedesktop.Notifications"),
-                "CloseNotification",
-                &(id,),
-            )
-            .await;
+        withdraw(&conn, id).await;
     });
 }
 

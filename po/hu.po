@@ -762,3 +762,18 @@ msgstr "Rendszer alapértelmezése"
 
 msgid "Could not save the language."
 msgstr "Nem sikerült menteni a nyelvet."
+
+msgid "Notify when a restart is needed"
+msgstr "Értesítés, ha újraindítás szükséges"
+
+msgid "With a button to restart right away."
+msgstr "Azonnali újraindítás gombbal."
+
+msgid "Restart recommended"
+msgstr "Újraindítás ajánlott"
+
+msgid "A restart is recommended to finish the update."
+msgstr "A frissítés befejezéséhez újraindítás ajánlott."
+
+msgid "Restart now"
+msgstr "Újraindítás most"

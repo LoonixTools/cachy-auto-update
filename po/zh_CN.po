@@ -762,3 +762,18 @@ msgstr "系统默认"
 
 msgid "Could not save the language."
 msgstr "无法保存语言。"
+
+msgid "Notify when a restart is needed"
+msgstr "需要重启时通知"
+
+msgid "With a button to restart right away."
+msgstr "带有立即重启的按钮。"
+
+msgid "Restart recommended"
+msgstr "建议重启"
+
+msgid "A restart is recommended to finish the update."
+msgstr "建议重启以完成更新。"
+
+msgid "Restart now"
+msgstr "立即重启"

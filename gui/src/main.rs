@@ -122,6 +122,15 @@ const SCENES: &[Scene] = &[
     }),
     ("what", |s| s.pane = Pane::Updates),
     ("notifications", |s| s.pane = Pane::Notifications),
+    ("quiet", |s| {
+        s.pane = Pane::Notifications;
+        s.cfg.raw.insert("Notifications".into(), "no".into());
+        s.cfg = Config::from_raw(std::mem::take(&mut s.cfg.raw));
+    }),
+    ("restart-notice", |s| {
+        s.pane = Pane::Notifications;
+        s.open = Some("NotifyReboot");
+    }),
     ("cleanup", |s| s.pane = Pane::Cleanup),
     ("log", |s| s.pane = Pane::Log),
     ("language", |s| {

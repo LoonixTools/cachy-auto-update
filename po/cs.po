@@ -762,3 +762,18 @@ msgstr "Výchozí systému"
 
 msgid "Could not save the language."
 msgstr "Jazyk se nepodařilo uložit."
+
+msgid "Notify when a restart is needed"
+msgstr "Oznámit, když je potřeba restart"
+
+msgid "With a button to restart right away."
+msgstr "S tlačítkem pro okamžitý restart."
+
+msgid "Restart recommended"
+msgstr "Doporučuje se restart"
+
+msgid "A restart is recommended to finish the update."
+msgstr "Pro dokončení aktualizace se doporučuje restart."
+
+msgid "Restart now"
+msgstr "Restartovat"

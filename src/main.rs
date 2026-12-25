@@ -8,7 +8,7 @@ use cachy_auto_update::config::{self, Config};
 use cachy_auto_update::i18n::{tr, trf, ui_locale};
 use cachy_auto_update::paths::{NAME, PRETTY, VERSION, paths, self_exe};
 use cachy_auto_update::status::{self, LastResult, Next, Status};
-use cachy_auto_update::{conditions, locks, log, notify, proc, quiet, runner, users};
+use cachy_auto_update::{conditions, locks, log, notify, proc, quiet, restart_notice, runner, users};
 use std::os::unix::process::CommandExt;
 use std::process::Command;
 
@@ -409,10 +409,10 @@ fn main() {
         "log" => log_cmd(rest),
         "config" => config_cmd(rest),
         // From the autostart entry, as the user: messages from while nobody
-        // was logged in.
+        // was logged in, and a restart that is still due.
         "--deliver-notifications" => {
             notify::deliver_queue();
-            0
+            restart_notice::main()
         }
         // Run by the update as a user, inside their session.
         "_notify" => notify::cli_notify(rest),
@@ -423,6 +423,7 @@ fn main() {
             0
         }
         "_progress" => cachy_auto_update::job::main(rest),
+        "_restart-notice" => restart_notice::main(),
         "-h" | "--help" | "help" => help(),
         "-V" | "--version" => {
             println!("{NAME} {VERSION}");

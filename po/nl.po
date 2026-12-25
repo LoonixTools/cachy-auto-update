@@ -762,3 +762,18 @@ msgstr "Systeemstandaard"
 
 msgid "Could not save the language."
 msgstr "Kon de taal niet opslaan."
+
+msgid "Notify when a restart is needed"
+msgstr "Melden wanneer een herstart nodig is"
+
+msgid "With a button to restart right away."
+msgstr "Met een knop om meteen te herstarten."
+
+msgid "Restart recommended"
+msgstr "Herstart aangeraden"
+
+msgid "A restart is recommended to finish the update."
+msgstr "Een herstart wordt aangeraden om de update af te ronden."
+
+msgid "Restart now"
+msgstr "Nu herstarten"

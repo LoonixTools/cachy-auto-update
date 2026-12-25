@@ -72,6 +72,23 @@ From the command line: `sudo cachy-auto-update run --then poweroff` (or `reboot`
 
 ### Restart
 
+When a kernel update needs a restart, a notification says so once the update is done. **Restart now**
+restarts the computer. The message stays until you close it, and comes back at the next login if you
+have not restarted by then.
+
+<p align="center">
+  <img src="res/screenshots/restart-notice.png" alt="A notification: a restart is recommended to finish a kernel update, with a Restart now button" width="600">
+</p>
+
+To see it after every update, or never, change **Notify when a restart is needed** under
+**Notifications**.
+
+<p align="center">
+  <img src="res/screenshots/restart-setting.png" alt="The menu of Notify when a restart is needed: Never, After a kernel update, After every update" width="620">
+</p>
+
+From the command line: `sudo cachy-auto-update config set NotifyReboot always` (or `needed`, or `no`).
+
 Nothing restarts on its own, unless you turn on **Restart automatically** under **Schedule**. Pick
 **After a kernel update** or **After every update**. Handy for a home server: with **Every day**,
 **Between 03:00 and 06:00** and **After every update**, it updates and restarts every night.
@@ -145,7 +162,7 @@ cachy-auto-update config list  # every setting
 | A game is running | ⏸️ Waits |
 | pacman, yay or paru is running | ⏸️ Waits |
 | Shutdown or suspend during an update | 🚫 Blocked until it is done, or until you click **Cancel** |
-| Restart after an update | ❌ Not on its own. The window and the tray icon say when one is due. Turn on **Restart automatically** to change that |
+| Restart after an update | ❌ Not on its own. A notification, the window and the tray icon say when one is due. Turn on **Restart automatically** to change that |
 
 ## More
 
@@ -194,8 +211,8 @@ journalctl -u cachy-auto-update
 [cachy-update](https://github.com/CachyOS/cachy-update) tells you about updates, you install them.
 This installs them for you, so cachy-update's tray icon and notifications are turned off while automatic
 updates are on. So is the **Reboot recommended** pop-up of CachyOS, because it shows up in the middle of an
-update. To keep them, turn on **Also run cachy-update** or **Show the CachyOS restart notice** under
-**Notifications**.
+update. This tool has its own, which waits until the update is done. To keep the others, turn on
+**Also run cachy-update** or **Show the CachyOS restart notice** under **Notifications**.
 
 </details>
 

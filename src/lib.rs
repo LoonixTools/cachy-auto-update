@@ -18,6 +18,7 @@ pub mod proc;
 pub mod progress;
 pub mod quiet;
 pub mod reboot;
+pub mod restart_notice;
 pub mod runner;
 pub mod state;
 pub mod status;

@@ -1,6 +1,6 @@
 //! The panes of settings. Every change is written at once.
 
-use crate::controls::{Paint, page, section, select_row, setting_row, toggle_row, toggle_row_if};
+use crate::controls::{Paint, page, section, select_row, select_row_if, setting_row, toggle_row, toggle_row_if};
 use crate::ui::Ui;
 use cachy_auto_update::config::{Kind, Reboot, setting};
 use cachy_auto_update::i18n::{tr, trf, ui_locale};
@@ -178,6 +178,7 @@ pub fn updates(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
 }
 
 pub fn notifications(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
+    let loc = ui_locale();
     let any = ui.on("Notifications");
     page("notifications")
         .child(section(
@@ -204,6 +205,16 @@ pub fn notifications(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
                 ),
                 toggle_row_if(ui, p, "NotifyOnSuccess", tr("Notify after a successful update"), None, any),
                 toggle_row_if(ui, p, "NotifyOnError", tr("Notify when something goes wrong"), None, any),
+                select_row_if(
+                    ui,
+                    p,
+                    layer,
+                    "NotifyReboot",
+                    tr("Notify when a restart is needed"),
+                    Some(tr("With a button to restart right away.")),
+                    choices("NotifyReboot", |v| status::reboot_text(&loc, Reboot::parse(v)).to_string()),
+                    any,
+                ),
             ],
         ))
         .child(section(

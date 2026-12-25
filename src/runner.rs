@@ -362,9 +362,9 @@ pub fn main(args: &[String]) -> i32 {
         state::clear("held_back");
     }
 
-    // Recorded, on purpose not announced: the running kernel loses its
-    // modules as soon as pacman unpacks the new one, so this turns true in the
-    // middle of a run. The window and `status` say it instead.
+    // Only looked at here: the running kernel loses its modules as soon as
+    // pacman unpacks the new one, so this turns true in the middle of a run.
+    // The notice waits for the very end.
     let kernel = pacman::reboot_needed();
     if kernel {
         let _ = state::write("reboot_needed", "1");
@@ -388,12 +388,13 @@ pub fn main(args: &[String]) -> i32 {
 
     // Last, with everything written down: shut down or restart as asked, even
     // after a problem, since nobody may be there. Not after Cancel. Else
-    // AutoReboot.
+    // AutoReboot, and the notice that offers a restart.
     match then {
         Some(t) if !cancelled => crate::reboot::then(t),
         _ => {
             crate::reboot::announce(None);
             crate::reboot::after_run(&cfg, !failed && !cancelled, total, kernel);
+            crate::restart_notice::after_run(&cfg, !failed && !cancelled, total, kernel);
         }
     }
     i32::from(failed)

@@ -762,3 +762,18 @@ msgstr "Systemets standard"
 
 msgid "Could not save the language."
 msgstr "Kunde inte spara språket."
+
+msgid "Notify when a restart is needed"
+msgstr "Meddela när en omstart behövs"
+
+msgid "With a button to restart right away."
+msgstr "Med en knapp för att starta om direkt."
+
+msgid "Restart recommended"
+msgstr "Omstart rekommenderas"
+
+msgid "A restart is recommended to finish the update."
+msgstr "En omstart rekommenderas för att slutföra uppdateringen."
+
+msgid "Restart now"
+msgstr "Starta om nu"

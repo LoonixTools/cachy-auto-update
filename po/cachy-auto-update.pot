@@ -761,3 +761,18 @@ msgstr ""
 
 msgid "Could not save the language."
 msgstr ""
+
+msgid "Notify when a restart is needed"
+msgstr ""
+
+msgid "With a button to restart right away."
+msgstr ""
+
+msgid "Restart recommended"
+msgstr ""
+
+msgid "A restart is recommended to finish the update."
+msgstr ""
+
+msgid "Restart now"
+msgstr ""

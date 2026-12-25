@@ -762,3 +762,18 @@ msgstr "Mặc định hệ thống"
 
 msgid "Could not save the language."
 msgstr "Không thể lưu ngôn ngữ."
+
+msgid "Notify when a restart is needed"
+msgstr "Báo khi cần khởi động lại"
+
+msgid "With a button to restart right away."
+msgstr "Kèm nút để khởi động lại ngay."
+
+msgid "Restart recommended"
+msgstr "Nên khởi động lại"
+
+msgid "A restart is recommended to finish the update."
+msgstr "Nên khởi động lại để hoàn tất cập nhật."
+
+msgid "Restart now"
+msgstr "Khởi động lại ngay"

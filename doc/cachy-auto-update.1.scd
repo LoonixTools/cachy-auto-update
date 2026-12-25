@@ -131,12 +131,26 @@ AppImages are updated through Gear Lever, for users with a graphical session,
 and AppImages whose application is currently running are skipped.
 
 A kernel update that makes a restart necessary is reported by
-*cachy-auto-update status* and the window, not by a notification: the running
-kernel loses its module tree as soon as pacman unpacks the new one, so a bubble
-would fire while the run is still working through AUR packages and Flatpaks,
-and reads as an invitation to restart in the middle of it. The machine is not
-restarted automatically unless _AutoReboot_ asks for it (see *AUTOMATIC
-RESTART*).
+*cachy-auto-update status*, the window, and a notification at the end of the run
+(see *RESTART NOTICE*). The machine is not restarted automatically unless
+_AutoReboot_ asks for it (see *AUTOMATIC RESTART*).
+
+# RESTART NOTICE
+
+_NotifyReboot_ offers a restart in a notification, with a *Restart now* button.
+_needed_ (the default) does so after an update that changed the kernel,
+_always_ after every update that installed something, _no_ never.
+
+The notice comes at the very end of a run that went through. The running kernel
+loses its module tree as soon as pacman unpacks the new one, but AUR packages
+and Flatpaks are still to come at that point, and a restart would cut the run
+short. A run that failed or was cancelled offers no restart.
+
+It stays until it is dismissed. While the restart is still due, it is shown
+again at the next login. On Plasma, *Restart now* ends the session first, so
+programs can ask about unsaved work. Other desktops restart right away. If an
+update is running at the time of the click, the restart waits for it, and is
+dropped when that update fails or is cancelled.
 
 # AUTOMATIC RESTART
 
@@ -173,6 +187,7 @@ no question asked:
 - The "Reboot recommended" notice of _cachyos-hooks_. It pops up as soon as a
   kernel or driver is unpacked, in the middle of the run. pacman takes a link to
   _/dev/null_ in _/etc/pacman.d/hooks_ over the hook of the same name.
+  _NotifyReboot_ has a notice that waits for the end of the run.
 
 _CachyUpdate_ and _RebootNotification_ turn them back on, and so does
 *disable*. Only what this tool changed is undone. Each run checks again, so a
@@ -287,8 +302,9 @@ The run does not count as done, so the next hourly check starts it again.
 
 A message that reports the machine still needing a person stays on screen
 until it is dismissed. For example: an update that failed, a package database
-left locked, or packages that had to be held back. A message like that is only worth
-sending if it is still there when somebody comes back to the machine.
+left locked, packages that had to be held back, or a restart that is due. A
+message like that is only worth sending if it is still there when somebody comes
+back to the machine.
 
 Everything else times out by itself, an update that simply worked included.
 Nothing should have to be clicked away for having gone right.

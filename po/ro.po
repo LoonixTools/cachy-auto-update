@@ -762,3 +762,18 @@ msgstr "Implicită sistemului"
 
 msgid "Could not save the language."
 msgstr "Limba nu a putut fi salvată."
+
+msgid "Notify when a restart is needed"
+msgstr "Anunță când este nevoie de o repornire"
+
+msgid "With a button to restart right away."
+msgstr "Cu un buton pentru repornire imediată."
+
+msgid "Restart recommended"
+msgstr "Repornire recomandată"
+
+msgid "A restart is recommended to finish the update."
+msgstr "Se recomandă o repornire pentru a termina actualizarea."
+
+msgid "Restart now"
+msgstr "Repornește acum"

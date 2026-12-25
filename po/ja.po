@@ -762,3 +762,18 @@ msgstr "システムの既定"
 
 msgid "Could not save the language."
 msgstr "言語を保存できませんでした。"
+
+msgid "Notify when a restart is needed"
+msgstr "再起動が必要なときに通知"
+
+msgid "With a button to restart right away."
+msgstr "すぐに再起動できるボタン付き。"
+
+msgid "Restart recommended"
+msgstr "再起動をおすすめします"
+
+msgid "A restart is recommended to finish the update."
+msgstr "アップデートを完了するには再起動をおすすめします。"
+
+msgid "Restart now"
+msgstr "今すぐ再起動"

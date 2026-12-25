@@ -762,3 +762,18 @@ msgstr "Sistem varsayılanı"
 
 msgid "Could not save the language."
 msgstr "Dil kaydedilemedi."
+
+msgid "Notify when a restart is needed"
+msgstr "Yeniden başlatma gerektiğinde bildir"
+
+msgid "With a button to restart right away."
+msgstr "Hemen yeniden başlatma düğmesiyle."
+
+msgid "Restart recommended"
+msgstr "Yeniden başlatma önerilir"
+
+msgid "A restart is recommended to finish the update."
+msgstr "Güncellemeyi tamamlamak için yeniden başlatma önerilir."
+
+msgid "Restart now"
+msgstr "Şimdi yeniden başlat"

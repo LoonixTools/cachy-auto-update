@@ -93,7 +93,13 @@ pub fn card(p: Paint, key: &str, rows: Vec<El>) -> El {
 
 /// A setting: title and description on the left, its control on the right.
 pub fn setting_row(p: Paint, key: &str, title: &str, description: Option<&str>, control: El) -> El {
+    setting_row_copy(p, key, title, description, control, 1.0)
+}
+
+/// A setting whose title and description fade to `opacity`.
+fn setting_row_copy(p: Paint, key: &str, title: &str, description: Option<&str>, control: El, opacity: f32) -> El {
     let copy = col()
+        .layer_opacity(opacity)
         .key("copy")
         .grow(1.0)
         .shrink()
@@ -150,7 +156,23 @@ pub fn select_row(
     description: Option<&str>,
     choices: Vec<(String, String)>,
 ) -> El {
-    select_row_with(ui, p, layer, key, title, description, ui.value(key), choices, |s, k, v| s.set(k, v))
+    select_row_if(ui, p, layer, key, title, description, choices, true)
+}
+
+/// A select row for a setting that only counts while another one is on, like
+/// `toggle_row_if`.
+#[allow(clippy::too_many_arguments)]
+pub fn select_row_if(
+    ui: &Ui,
+    p: Paint,
+    layer: &mut Vec<El>,
+    key: &'static str,
+    title: &str,
+    description: Option<&str>,
+    choices: Vec<(String, String)>,
+    enabled: bool,
+) -> El {
+    select_row_with(ui, p, layer, key, title, description, ui.value(key), choices, |s, k, v| s.set(k, v), enabled)
 }
 
 /// A select row for a value that is not a setting of the file: `set` takes
@@ -166,6 +188,7 @@ pub fn select_row_with(
     current: String,
     choices: Vec<(String, String)>,
     set: fn(&mut Ui, &'static str, String),
+    enabled: bool,
 ) -> El {
     let labels: Vec<String> = choices.iter().map(|(_, l)| l.clone()).collect();
     let shown = choices.iter().find(|(v, _)| *v == current).map(|(_, l)| l.clone()).unwrap_or_else(|| current.clone());
@@ -175,6 +198,7 @@ pub fn select_row_with(
         .current(Some(&shown))
         .label(title)
         .width(SELECT_W)
+        .disabled(!enabled)
         .open(ui.open == Some(key))
         .on_toggle(move |s: &mut Ui| s.open = if s.open == Some(key) { None } else { Some(key) })
         .on_close(|s: &mut Ui| s.open = None)
@@ -193,6 +217,10 @@ pub fn select_row_with(
     {
         let longest = labels.iter().map(|l| l.chars().count()).max().unwrap_or(0) as f32;
         layer.push(menu.min_w(menu_width(longest)));
+    }
+    if !enabled {
+        // The select already fades by itself.
+        return setting_row_copy(p, key, title, description, select, 0.5).disabled(true);
     }
     setting_row(p, key, title, description, select)
 }

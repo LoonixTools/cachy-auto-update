@@ -762,3 +762,18 @@ msgstr "Langue du système"
 
 msgid "Could not save the language."
 msgstr "Impossible d'enregistrer la langue."
+
+msgid "Notify when a restart is needed"
+msgstr "Prévenir quand un redémarrage est nécessaire"
+
+msgid "With a button to restart right away."
+msgstr "Avec un bouton pour redémarrer tout de suite."
+
+msgid "Restart recommended"
+msgstr "Redémarrage recommandé"
+
+msgid "A restart is recommended to finish the update."
+msgstr "Un redémarrage est recommandé pour terminer la mise à jour."
+
+msgid "Restart now"
+msgstr "Redémarrer"

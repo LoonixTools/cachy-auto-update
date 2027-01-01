@@ -35,8 +35,12 @@ lto = "thin"
 # Rune patches these crates in its own workspace, and a dependency's [patch]
 # never reaches the workspace that uses it. Same rev as rune in gui/Cargo.toml.
 [patch.crates-io]
-winit = { git = "https://github.com/anomalyco/rune.git", rev = "958743308f36fdf1c568c513badc96ddb0c7f040" }
-parley_engine = { git = "https://github.com/anomalyco/rune.git", rev = "958743308f36fdf1c568c513badc96ddb0c7f040" }
-wgpu-hal = { git = "https://github.com/anomalyco/rune.git", rev = "958743308f36fdf1c568c513badc96ddb0c7f040" }
-accesskit_windows = { git = "https://github.com/anomalyco/rune.git", rev = "958743308f36fdf1c568c513badc96ddb0c7f040" }
-accesskit_macos = { git = "https://github.com/anomalyco/rune.git", rev = "958743308f36fdf1c568c513badc96ddb0c7f040" }
+wgpu-hal = { git = "https://github.com/anomalyco/rune.git", rev = "c9fb705446913bf203fb29cb96e8ccc4a1d6ad1f" }
+naga = { git = "https://github.com/anomalyco/rune.git", rev = "c9fb705446913bf203fb29cb96e8ccc4a1d6ad1f" }
+winit = { git = "https://github.com/anomalyco/rune.git", rev = "c9fb705446913bf203fb29cb96e8ccc4a1d6ad1f" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune.git", rev = "c9fb705446913bf203fb29cb96e8ccc4a1d6ad1f" }
+parley_engine = { git = "https://github.com/anomalyco/rune.git", rev = "c9fb705446913bf203fb29cb96e8ccc4a1d6ad1f" }
+accesskit_windows = { git = "https://github.com/anomalyco/rune.git", rev = "c9fb705446913bf203fb29cb96e8ccc4a1d6ad1f" }
+accesskit_atspi_common = { git = "https://github.com/anomalyco/rune.git", rev = "c9fb705446913bf203fb29cb96e8ccc4a1d6ad1f" }
+accesskit_unix = { git = "https://github.com/anomalyco/rune.git", rev = "c9fb705446913bf203fb29cb96e8ccc4a1d6ad1f" }
+accesskit_macos = { git = "https://github.com/anomalyco/rune.git", rev = "c9fb705446913bf203fb29cb96e8ccc4a1d6ad1f" }

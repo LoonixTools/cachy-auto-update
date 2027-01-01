@@ -10,9 +10,9 @@ repository.workspace = true
 
 [dependencies]
 cachy-auto-update = { path = ".." }
-rune = { git = "https://github.com/anomalyco/rune.git", rev = "958743308f36fdf1c568c513badc96ddb0c7f040" }
-rune-kit = { git = "https://github.com/anomalyco/rune.git", rev = "958743308f36fdf1c568c513badc96ddb0c7f040" }
-rune-theme-opencode = { git = "https://github.com/anomalyco/rune.git", rev = "958743308f36fdf1c568c513badc96ddb0c7f040" }
+rune = { git = "https://github.com/anomalyco/rune.git", rev = "c9fb705446913bf203fb29cb96e8ccc4a1d6ad1f" }
+rune-kit = { git = "https://github.com/anomalyco/rune.git", rev = "c9fb705446913bf203fb29cb96e8ccc4a1d6ad1f" }
+rune-theme-opencode = { git = "https://github.com/anomalyco/rune.git", rev = "c9fb705446913bf203fb29cb96e8ccc4a1d6ad1f" }
 tokio = { version = "1", features = ["rt", "net", "time", "sync", "macros"] }
 zbus = { version = "6", default-features = false, features = ["tokio", "proxy", "service"] }
 futures-util = "0.3"

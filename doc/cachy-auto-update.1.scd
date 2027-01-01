@@ -149,8 +149,11 @@ short. A run that failed or was cancelled offers no restart.
 It stays until it is dismissed. While the restart is still due, it is shown
 again at the next login. On Plasma, *Restart now* ends the session first, so
 programs can ask about unsaved work. Other desktops restart right away. If an
-update is running at the time of the click, the restart waits for it, and is
-dropped when that update fails or is cancelled.
+update is running at the time of the click, or pacman started by hand, the
+restart waits for it.
+
+An update that fails or is cancelled takes the notice back, and drops a restart
+that waits for it. The next one that goes through offers it again.
 
 # AUTOMATIC RESTART
 

@@ -2,8 +2,8 @@
 //!
 //! Only after a run that went through, and once it is over: a restart in the
 //! middle of an update would cut it in half, and one after a failed update
-//! may not come up again. Until the computer restarts, whoever logs in gets
-//! it too.
+//! may not come up again. So a later update that fails takes it back. Until
+//! the computer restarts, whoever logs in gets it too.
 //!
 //! A button only works while the program that sent the message still runs.
 //! So the message has a process of its own in each session (`_restart-notice`),
@@ -13,9 +13,10 @@
 use crate::config::{Config, Reboot};
 use crate::i18n::tr;
 use crate::notify::{self, Urgency};
-use crate::paths::self_exe;
+use crate::paths::{PACMAN_LOCK, self_exe};
 use crate::{proc, reboot, state, status, users};
 use futures_util::StreamExt;
+use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 use zbus::fdo::RequestNameFlags;
@@ -72,16 +73,33 @@ fn due() -> Option<Why> {
     parse(&state::read(KEY)?, &reboot::boot_id())
 }
 
+/// Whether the last run went through. One that was cut off did not get to take
+/// the notice back.
+fn went_through() -> bool {
+    state::read_or("last_result", "") == "ok"
+}
+
 /// The last thing a run does.
 pub fn after_run(cfg: &Config, ok: bool, installed: u64, kernel: bool) {
-    let Some((why, show)) = after(mode(cfg), ok, installed, kernel, due()) else {
-        state::clear(KEY);
-        return;
-    };
-    let _ = state::write(KEY, &record(why, &reboot::boot_id()));
-    if !show {
-        return;
+    let before = due();
+    match after(mode(cfg), ok, installed, kernel, before) {
+        Some((why, show)) => {
+            let _ = state::write(KEY, &record(why, &reboot::boot_id()));
+            if show {
+                start_in_sessions();
+            }
+        }
+        None => {
+            state::clear(KEY);
+            // It may still be on screen from an earlier run.
+            if before.is_some() {
+                start_in_sessions();
+            }
+        }
     }
+}
+
+fn start_in_sessions() {
     for user in users::session_users() {
         proc::quiet(
             users::as_user(&user, "systemd-run")
@@ -93,9 +111,10 @@ pub fn after_run(cfg: &Config, ok: bool, installed: u64, kernel: bool) {
 }
 
 /// `_restart-notice`, run as the user: shows the notice if a restart is due,
-/// and waits for what they do with it.
+/// and waits for what they do with it. Else takes back one that is on screen.
 pub fn main() -> i32 {
-    if !due().is_some_and(|why| offered(mode(&Config::load()), why)) {
+    if !went_through() || !due().is_some_and(|why| offered(mode(&Config::load()), why)) {
+        notify::block_on(async { take_over(&zbus::Connection::session().await.ok()?).await });
         return 0;
     }
     let Ok(rt) = tokio::runtime::Builder::new_current_thread().enable_all().build() else { return 1 };
@@ -106,6 +125,14 @@ pub fn main() -> i32 {
     }
 }
 
+/// Takes the name, so the notice that is on screen goes.
+async fn take_over(conn: &zbus::Connection) -> Option<()> {
+    let flags =
+        RequestNameFlags::ALLOW_REPLACEMENT | RequestNameFlags::REPLACE_EXISTING | RequestNameFlags::DO_NOT_QUEUE;
+    conn.request_name_with_flags(BUS_NAME, flags).await.ok()?;
+    Some(())
+}
+
 /// Shows the notice. True once its button is clicked, false when it is
 /// dismissed or a newer one takes over, None when it could not be shown.
 async fn ask() -> Option<bool> {
@@ -113,8 +140,7 @@ async fn ask() -> Option<bool> {
         let conn = zbus::Connection::session().await.ok()?;
         let bus = zbus::fdo::DBusProxy::new(&conn).await.ok()?;
         let lost = bus.receive_name_lost().await.ok()?;
-        let flags = RequestNameFlags::ALLOW_REPLACEMENT | RequestNameFlags::REPLACE_EXISTING | RequestNameFlags::DO_NOT_QUEUE;
-        conn.request_name_with_flags(BUS_NAME, flags).await.ok()?;
+        take_over(&conn).await?;
         // Listens before it asks, so no click is missed.
         let rule = zbus::MatchRule::builder()
             .msg_type(zbus::message::Type::Signal)
@@ -160,20 +186,27 @@ async fn ask() -> Option<bool> {
 
 /// Restarts the computer, as the person at it asked.
 fn restart() -> i32 {
-    // The message may have been up for days, and an update can run by now. It
-    // is finished first, like Update and restart does.
-    if let Some(pid) = status::running() {
+    // The message may have been up for days, and an update can run by now, or
+    // somebody's own pacman. It is finished first, like Update and restart does.
+    let mut run: Option<i32> = None;
+    let mut updating = || {
+        // The process, not only status::running(): it holds off a restart to
+        // its end.
+        run = run.filter(|&pid| proc::alive(pid)).or_else(status::running);
+        run.is_some() || Path::new(PACMAN_LOCK).exists()
+    };
+    if updating() {
         let (title, body) = (tr("Installing updates"), tr("The computer restarts when the update is done."));
         notify::desktop_notify(Urgency::Normal, false, title, body);
-        // The process, not status::running(): it holds off a restart to its end.
-        while proc::alive(pid) {
+        while updating() {
             std::thread::sleep(Duration::from_secs(1));
         }
-        // Cancelled, or it went wrong: no restart, the desktop says why.
-        if state::read_or("last_result", "") != "ok" {
-            return 0;
-        }
         std::thread::sleep(Duration::from_secs(1));
+    }
+    // Cancelled, or it went wrong, now or since the message came: no restart,
+    // the desktop says why.
+    if !went_through() {
+        return 0;
     }
     if plasma_restart() || proc::quiet(Command::new("systemctl").arg("reboot")) { 0 } else { 1 }
 }
